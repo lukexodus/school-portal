@@ -1,0 +1,68 @@
+# The whole portal: the database, the API and the client, from one command.
+#
+#   ./scripts/dev-keys.sh     # once: generates the JWT keypair outside the repositories
+#   docker compose up --build
+#   docker compose run --rm seed   # demo school year, sections and accounts
+#
+# Client on http://localhost:8080, API on http://localhost:5000.
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build: ./garshs-portal-api
+    restart: unless-stopped
+    environment:
+      DB_STRING: mongodb://mongo:27017
+      DB_NAME: ${DB_NAME:-garshs-demo}
+      CLIENT_URL: http://localhost:8080
+      JWT_PRIVATE_KEY_PATH: /run/keys/jwt-private.pem
+      JWT_PUBLIC_KEY_PATH: /run/keys/jwt-public.pem
+      SEED_PASSWORD: ${SEED_PASSWORD:-demo1234}
+    volumes:
+      - ./keys:/run/keys:ro
+      # The API writes uploads to absolute paths under /var/www; give them a volume so a
+      # restart does not lose them.
+      - uploads:/var/www/garshs.com
+    ports:
+      - "5000:5000"
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  seed:
+    build: ./garshs-portal-api
+    profiles: ["seed"]
+    environment:
+      DB_STRING: mongodb://mongo:27017
+      DB_NAME: ${DB_NAME:-garshs-demo}
+      SEED_PASSWORD: ${SEED_PASSWORD:-demo1234}
+    volumes:
+      - ./keys:/run/keys:ro
+    command: ["node", "seed.js"]
+    depends_on:
+      mongo:
+        condition: service_healthy
+
+  client:
+    build:
+      context: ./garshs-portal-client
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:5000}
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - api
+
+volumes:
+  mongo-data:
+  uploads:
