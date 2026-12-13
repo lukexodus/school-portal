@@ -60,7 +60,9 @@ Three details are worth knowing before changing anything:
 
 ## What has been verified
 
-The stack was built and run end to end, not just written down:
+Run end to end twice: once in the working copy, then again from a fresh clone of the three
+published repositories, following this README's own instructions. The second run is the one
+that matters — it is what a reader gets:
 
 - `docker compose up -d --build` starts `mongo` (healthy), `api` and `client`.
 - `docker compose run --rm seed` exits 0 with the demo school year and accounts.
